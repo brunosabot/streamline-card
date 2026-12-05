@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: "happy-dom",
-      include: ["**/*.test.js"],
+      include: ["**/*.test.{js,ts}"],
       setupFiles: ["./test-setup.js"],
     },
   };

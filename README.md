@@ -192,6 +192,9 @@ If the file is not found in the first location, the card will try the next, and 
 - Only one file is needed; the card will use the first one it finds.
 - This makes it easy to provide or override templates without modifying the card code.
 
+> [!CAUTION]
+> Home Assistant serves everything under `/config/www` **without a login** (`/local/...`, and `/hacsfiles/...` for the community folder). A `streamline_templates.yaml` file in one of these folders can be downloaded by anyone who can reach your instance, for example through a remote access URL, and its path is fixed and documented here. Templates kept in a dashboard (Method 2 and Method 3) are only sent to logged-in users.
+
 </details>
 
 <details>
@@ -218,6 +221,36 @@ streamline_templates:
       icon: "[[light_icon]]"
       entity: "[[light_entity]]"
 ```
+
+</details>
+
+<details>
+  <summary><strong>Method 3: A Templates Dashboard (Shared Between Dashboards, Login Required)</strong></summary>
+
+Keep your templates in one dashboard and use them from all the others. Dashboard configurations are only sent to logged-in users, so nothing has to be stored under `/config/www`.
+
+1. **Create the templates dashboard:**
+   Add a dashboard, for example with the URL `streamline-templates`. It does not need to be shown in the sidebar.
+
+2. **Add your templates to it:**
+   Open its raw configuration editor and add a `streamline_templates` block at the top, exactly as in Method 2.
+
+3. **Point your other dashboards at it:**
+   In the raw configuration editor of each dashboard that uses the templates, add at the top:
+
+```yaml
+streamline_templates_dashboard: streamline-templates
+```
+
+4. **Delete your old `streamline_templates.yaml`:**
+   If you used a template file before, move its templates over and delete the file. As long as it exists, it stays downloadable without a login.
+
+Notes:
+
+- The templates are loaded over Home Assistant's authenticated websocket connection. When the templates dashboard is saved, open dashboards pick up the change without a reload.
+- A dashboard with `streamline_templates_dashboard` does not use the `streamline_templates.yaml` file at all. Its own `streamline_templates` block still wins over the templates dashboard.
+- Marking the templates dashboard "admin only" hides it from the sidebar, but every logged-in user can still read its configuration, as with any dashboard. The templates are protected from anonymous access, not from other users.
+- If the templates dashboard can't be read (for example a typo in its URL), the cards say so in their error message, and the browser console shows the reason.
 
 </details>
 

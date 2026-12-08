@@ -13,6 +13,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
  * - a missing template or an unreadable templates dashboard is reported with
  *   the dashboard's name, also when the card was created before it answered
  * - the visual editor waits for that dashboard instead of failing
+ *
+ * A `custom:streamline-template-card` declares a template and renders it with
+ * its default variables, so the card editor previews it.
  */
 const state = vi.hoisted(() => ({ config: {} }));
 
@@ -69,6 +72,7 @@ describe("Templates from another dashboard", () => {
     ({ loadDashboardTemplates } = await import("../dashboardTemplates"));
     await import("../streamline-card");
     await customElements.whenDefined("streamline-card");
+    await customElements.whenDefined("streamline-template-card");
   });
 
   beforeEach(() => {
@@ -144,5 +148,77 @@ describe("Templates from another dashboard", () => {
 
     await vi.waitFor(() => expect(editor._config.template).toBe("slow_tile"));
     expect(editor.getVariablesForTemplate("slow_tile")).toEqual(["entity", "name"]);
+  });
+
+  it("finds a template declared by a template card on the templates dashboard", async () => {
+    useDashboard("card-templates", () =>
+      Promise.resolve({
+        views: [
+          { cards: [{ ...tile, name: "card_tile", type: "custom:streamline-template-card" }] },
+        ],
+      }),
+    );
+    await loadDashboardTemplates("card-templates");
+    const parent = document.createElement("div");
+    const element = document.createElement("streamline-card");
+    parent.appendChild(element);
+
+    element.setConfig({ template: "card_tile", variables: { entity: "light.kitchen" } });
+
+    await vi.waitFor(() => expect(createCardElement).toHaveBeenCalledTimes(1));
+    expect(createCardElement).toHaveBeenCalledWith({
+      entity: "light.kitchen",
+      name: "Default name",
+      type: "tile",
+    });
+  });
+});
+
+describe("Template card", () => {
+  beforeEach(() => {
+    createCardElement.mockClear();
+  });
+
+  it("renders its own template with the default and preview variables", () => {
+    const element = document.createElement("streamline-template-card");
+
+    element.setConfig({
+      ...tile,
+      name: "my_tile",
+      preview_variables: { entity: "sensor.temperature" },
+      type: "custom:streamline-template-card",
+    });
+
+    expect(createCardElement).toHaveBeenCalledWith({
+      entity: "sensor.temperature",
+      name: "Default name",
+      type: "tile",
+    });
+  });
+
+  it("recreates the previewed card when the template changes its card type", () => {
+    const element = document.createElement("streamline-template-card");
+
+    element.setConfig({ card: { type: "tile" }, name: "switching" });
+    element.setConfig({ card: { content: "Hello", type: "markdown" }, name: "switching" });
+
+    expect(createCardElement).toHaveBeenCalledTimes(2);
+    expect(createCardElement).toHaveBeenLastCalledWith({ content: "Hello", type: "markdown" });
+  });
+
+  it("refuses a template card without a name or without a body", () => {
+    const element = document.createElement("streamline-template-card");
+
+    expect(() => element.setConfig({ card: { type: "tile" } })).toThrow("needs a name");
+    expect(() => element.setConfig({ name: "empty" })).toThrow(
+      "You should define either a card, an element or a badge in the template",
+    );
+  });
+
+  it("has no visual editor, so Home Assistant shows its YAML editor with a preview", () => {
+    const TemplateCard = customElements.get("streamline-template-card");
+
+    expect(TemplateCard.getConfigElement).toBeUndefined();
+    expect(TemplateCard.getStubConfig().name).toBe("my_template");
   });
 });

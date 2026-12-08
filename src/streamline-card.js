@@ -1,5 +1,6 @@
 import "./streamline-card-editor";
 import {
+  collectTemplates,
   getDashboardError,
   getDashboardTemplates,
   getTemplatesDashboard,
@@ -9,6 +10,7 @@ import {
 import { getIsTemplateLoaded, getRemoteTemplates, loadRemoteTemplates } from "./templateLoader";
 import { getLovelace, getLovelaceCast } from "./getLovelace-helper";
 import deepEqual from "./deepEqual-helper";
+import defineTemplateCard from "./streamline-template-card";
 import evaluateConfig from "./evaluateConfig-helper";
 import exampleTile from "./templates/exampleTile";
 import fireEvent from "./fireEvent-helper";
@@ -275,7 +277,7 @@ const missingTemplateMessage = (template, dashboard) => {
       const dashboard = getTemplatesDashboard(lovelace.config);
 
       this._templatesDashboard = dashboard;
-      this._inlineTemplates = lovelace.config.streamline_templates ?? {};
+      this._inlineTemplates = collectTemplates(lovelace.config);
       this._templates = {
         ...exampleTile,
         // A templates dashboard replaces the YAML file for this dashboard
@@ -285,9 +287,16 @@ const missingTemplateMessage = (template, dashboard) => {
 
       this._templateConfig = this._templates[this._originalConfig.template];
 
+      return this.validateTemplate();
+    }
+
+    validateTemplate() {
       const isReady = this.areTemplatesReady();
       if (!this._templateConfig) {
-        return thrower(missingTemplateMessage(this._originalConfig.template, dashboard), isReady);
+        return thrower(
+          missingTemplateMessage(this._originalConfig.template, this._templatesDashboard),
+          isReady,
+        );
       }
 
       const { badge, card, element } = this._templateConfig;
@@ -355,6 +364,7 @@ const missingTemplateMessage = (template, dashboard) => {
   }
 
   customElements.define("streamline-card", StreamlineCard);
+  defineTemplateCard(StreamlineCard);
 
   window.customCards ||= [];
   window.customCards.push({
@@ -362,6 +372,12 @@ const missingTemplateMessage = (template, dashboard) => {
     name: "Streamline Card",
     preview: false,
     type: "streamline-card",
+  });
+  window.customCards.push({
+    description: "Declares a streamline template as a card, with a live preview.",
+    name: "Streamline Template Card",
+    preview: false,
+    type: "streamline-template-card",
   });
 
   // eslint-disable-next-line no-console

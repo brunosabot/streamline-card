@@ -1,4 +1,5 @@
 import {
+  collectTemplates,
   getDashboardTemplates,
   getTemplatesDashboard,
   isDashboardSettled,
@@ -25,7 +26,7 @@ export class StreamlineCardEditor extends HTMLElement {
     this._shadow = this.shadowRoot || this.attachShadow({ mode: "open" });
 
     const lovelace = getLovelace() || getLovelaceCast();
-    const streamlineTemplates = lovelace?.config?.streamline_templates ?? {};
+    const streamlineTemplates = collectTemplates(lovelace?.config);
 
     const templatesDashboard = getTemplatesDashboard(lovelace?.config);
     if (templatesDashboard === undefined) {

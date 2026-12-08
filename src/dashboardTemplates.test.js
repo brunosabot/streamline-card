@@ -27,6 +27,76 @@ const importFresh = () => {
   return import("./dashboardTemplates");
 };
 
+const templateCard = (name, extra = {}) => ({
+  card: tile,
+  name,
+  type: "custom:streamline-template-card",
+  ...extra,
+});
+
+describe("collectTemplates", () => {
+  it("returns nothing for a missing config", async () => {
+    const { collectTemplates } = await importFresh();
+
+    expect(collectTemplates(undefined)).toEqual({});
+    expect(collectTemplates(null)).toEqual({});
+    expect(collectTemplates({})).toEqual({});
+  });
+
+  it("reads the block and template cards in views, sections and nested cards", async () => {
+    const { collectTemplates } = await importFresh();
+    const config = {
+      streamline_templates: { from_block: { card: tile } },
+      views: [
+        { cards: [templateCard("in_view", { default: [{ entity: "sun.sun" }] })] },
+        { sections: [{ cards: [{ type: "heading" }, templateCard("in_section")] }] },
+        { cards: [{ cards: [{ card: templateCard("nested") }], type: "vertical-stack" }] },
+      ],
+    };
+
+    expect(collectTemplates(config)).toEqual({
+      from_block: { card: tile },
+      in_section: { card: tile },
+      in_view: { card: tile, default: [{ entity: "sun.sun" }] },
+      nested: { card: tile },
+    });
+  });
+
+  it("keeps only the template keys, skips unnamed cards and template bodies", async () => {
+    const { collectTemplates } = await importFresh();
+    const config = {
+      views: [
+        {
+          cards: [
+            { card: tile, type: "custom:streamline-template-card" },
+            templateCard("clean", {
+              grid_options: { columns: 12 },
+              preview_variables: { answer: 1 },
+            }),
+            templateCard("outer", { card: { cards: [templateCard("inner")], type: "grid" } }),
+          ],
+        },
+      ],
+    };
+
+    expect(Object.keys(collectTemplates(config))).toEqual(["clean", "outer"]);
+    expect(collectTemplates(config).clean).toEqual({ card: tile });
+  });
+
+  it("lets a template card win over the block and caches per config object", async () => {
+    const { collectTemplates } = await importFresh();
+    const config = {
+      streamline_templates: { same: { card: { type: "markdown" } } },
+      views: [{ cards: [templateCard("same")] }],
+    };
+
+    const first = collectTemplates(config);
+
+    expect(first.same).toEqual({ card: tile });
+    expect(collectTemplates(config)).toBe(first);
+  });
+});
+
 describe("getTemplatesDashboard", () => {
   it("accepts a non-empty string only", async () => {
     const { getTemplatesDashboard } = await importFresh();
@@ -71,6 +141,15 @@ describe("loadDashboardTemplates", () => {
     expect(callWS).toHaveBeenCalledWith({ type: "lovelace/config", url_path: "my-templates" });
     expect(isDashboardSettled("my-templates")).toBe(true);
     expect(getDashboardTemplates("my-templates")).toEqual({ remote_tile: { card: tile } });
+  });
+
+  it("reads template cards of that dashboard too", async () => {
+    mountHass(vi.fn(() => Promise.resolve({ views: [{ cards: [templateCard("card_tile")] }] })));
+    const { getDashboardTemplates, loadDashboardTemplates } = await importFresh();
+
+    await loadDashboardTemplates("my-templates");
+
+    expect(getDashboardTemplates("my-templates")).toEqual({ card_tile: { card: tile } });
   });
 
   it("settles without templates and keeps the reason when the dashboard can't be read", async () => {

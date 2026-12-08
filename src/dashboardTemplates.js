@@ -6,11 +6,68 @@ import deepEqual from "./deepEqual-helper";
  * Home Assistant serves everything under `/config/www` without a login, while
  * a dashboard config is only sent over the authenticated websocket
  * (`lovelace/config`). A dashboard that sets
- * `streamline_templates_dashboard: <url_path>` takes its templates from the
- * `streamline_templates` block of that dashboard.
+ * `streamline_templates_dashboard: <url_path>` takes its templates from that
+ * dashboard. A dashboard declares templates in two ways, both read here:
+ *  - the `streamline_templates` block at the top of its config
+ *  - `custom:streamline-template-card` cards anywhere in its views, which
+ *    also preview the template in the card editor
  */
 
+export const TEMPLATE_CARD_TYPE = "custom:streamline-template-card";
+
+const collectedCache = new WeakMap();
 const sources = new Map();
+
+export const templateFromCard = (cardConfig) => {
+  const template = {};
+
+  ["default", "card", "element", "badge"].forEach((key) => {
+    if (cardConfig[key] !== undefined) {
+      template[key] = cardConfig[key];
+    }
+  });
+
+  return template;
+};
+
+const visit = (node, templates) => {
+  if (Array.isArray(node)) {
+    node.forEach((item) => visit(item, templates));
+    return;
+  }
+
+  if (node === null || typeof node !== "object") {
+    return;
+  }
+
+  if (node.type === TEMPLATE_CARD_TYPE) {
+    // A template body is not searched: a template can't declare another one
+    if (typeof node.name === "string" && node.name !== "") {
+      templates[node.name] = templateFromCard(node);
+    }
+    return;
+  }
+
+  Object.values(node).forEach((value) => visit(value, templates));
+};
+
+/**
+ * All templates a dashboard config declares. A template card wins over an
+ * entry of the same name in the `streamline_templates` block.
+ */
+export const collectTemplates = (config) => {
+  if (config === null || typeof config !== "object") {
+    return {};
+  }
+
+  if (collectedCache.has(config) === false) {
+    const templates = { ...config.streamline_templates };
+    visit(config.views, templates);
+    collectedCache.set(config, templates);
+  }
+
+  return collectedCache.get(config);
+};
 
 export const getTemplatesDashboard = (config) => {
   const urlPath = config?.streamline_templates_dashboard;
@@ -31,7 +88,7 @@ const fetchTemplates = async (urlPath) => {
 
   const config = await hass.callWS({ type: "lovelace/config", url_path: urlPath });
 
-  return { ...config?.streamline_templates };
+  return collectTemplates(config);
 };
 
 const describeError = (error) => error?.message ?? String(error);

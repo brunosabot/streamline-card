@@ -23,6 +23,7 @@ const thrower = (text) => {
     _originalConfig = undefined;
     _hass = undefined;
     _card = undefined;
+    _cardAwaitingDefinition = undefined;
     _shadow;
     _inlineTemplates = {};
     _templates = {};
@@ -94,6 +95,18 @@ const thrower = (text) => {
             this.createCard();
             this._shadow.appendChild(this._card);
           });
+        } else if (this._card.setConfig === undefined && this.isCardPendingDefinition()) {
+          // Lazy-loaded cards get their initial config once defined: send ours again after that
+          const card = this._card;
+          if (this._cardAwaitingDefinition !== card) {
+            this._cardAwaitingDefinition = card;
+            customElements.whenDefined(card.localName).then(() => {
+              this._cardAwaitingDefinition = undefined;
+              if (this._card === card) {
+                this.queueUpdate("config");
+              }
+            });
+          }
         } else {
           this._card.setConfig?.(this._config);
         }
@@ -112,6 +125,11 @@ const thrower = (text) => {
           };
         }
       }
+    }
+
+    isCardPendingDefinition() {
+      const tagName = this._card.localName;
+      return tagName.includes("-") && customElements.get(tagName) === undefined;
     }
 
     connectedCallback() {

@@ -6260,6 +6260,7 @@ var thrower = (text) => {
 		_originalConfig = void 0;
 		_hass = void 0;
 		_card = void 0;
+		_cardAwaitingDefinition = void 0;
 		_shadow;
 		_inlineTemplates = {};
 		_templates = {};
@@ -6307,13 +6308,26 @@ var thrower = (text) => {
 					this.createCard();
 					this._shadow.appendChild(this._card);
 				});
-				else this._card.setConfig?.(this._config);
+				else if (this._card.setConfig === void 0 && this.isCardPendingDefinition()) {
+					const card = this._card;
+					if (this._cardAwaitingDefinition !== card) {
+						this._cardAwaitingDefinition = card;
+						customElements.whenDefined(card.localName).then(() => {
+							this._cardAwaitingDefinition = void 0;
+							if (this._card === card) this.queueUpdate("config");
+						});
+					}
+				} else this._card.setConfig?.(this._config);
 				if (this.parentNode.config === void 0 || this._config.visibility === void 0) return;
 				if (deepEqual(this._config.visibility, this.parentNode.config.visibility) === false) this.parentNode.config = {
 					...this.parentNode.config,
 					visibility: this._config.visibility
 				};
 			}
+		}
+		isCardPendingDefinition() {
+			const tagName = this._card.localName;
+			return tagName.includes("-") && customElements.get(tagName) === void 0;
 		}
 		connectedCallback() {
 			this._isConnected = true;

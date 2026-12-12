@@ -94,8 +94,10 @@ const thrower = (text) => {
             this.createCard();
             this._shadow.appendChild(this._card);
           });
+        } else if (typeof this._card.setConfig === "function") {
+          this._card.setConfig(this._config);
         } else {
-          this._card.setConfig?.(this._config);
+          this.applyConfigWhenUpgraded(this._card);
         }
 
         if (this.parentNode.config === undefined || this._config.visibility === undefined) {
@@ -112,6 +114,21 @@ const thrower = (text) => {
           };
         }
       }
+    }
+
+    applyConfigWhenUpgraded(card) {
+      const name = card.localName;
+      // Not a custom element: nothing to wait for
+      if (!name?.includes("-")) {
+        return;
+      }
+      customElements.whenDefined(name).then(() => {
+        // Home Assistant registered its whenDefined first, so its raw setConfig has already run:
+        // Send the current evaluated config last.
+        if (this._card === card && this._isConnected && typeof card.setConfig === "function") {
+          card.setConfig(this._config);
+        }
+      });
     }
 
     connectedCallback() {

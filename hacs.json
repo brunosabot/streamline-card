@@ -2,7 +2,7 @@
   "name": "Streamline Card",
   "content_in_root": false,
   "render_readme": true,
-  "persistent_directory": "templates",
+  "persistent_directory": "streamline_templates.yaml",
   "filename": "streamline-card.js",
   "homeassistant": "2023.9.0"
 }

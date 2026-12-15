@@ -6,13 +6,14 @@ import hass from "../__fixtures__/hass.fixture";
  * https://github.com/brunosabot/streamline-card/issues/121
  *
  * Bug: setConfig runs before hass, so a card that needs its JavaScript-generated
- * part (e.g. a grid with cards_javascript) is first created as an error card.
- * When hass arrives, the error card is recreated in a nested animation frame,
- * after hass was handed to the old card: the new card never receives hass and
- * the view is not told that the slot now holds another card.
+ * part (e.g. a grid with cards_javascript) was first created as an error card.
+ * When hass arrived, the error card was recreated in a nested animation frame,
+ * after hass was handed to the old card: the new card never received hass and
+ * the view was not told that the slot now held another card.
  *
- * Expected: The recreated card receives hass right away and a card-updated
- * event is fired so the view lays it out again.
+ * Expected: The card is created once hass arrives (issue #87: never from the raw
+ * template), it receives hass right away and a card-updated event is fired so
+ * the view lays it out again.
  */
 vi.mock("../getLovelace-helper", () => ({
   getLovelace: () => ({
@@ -50,7 +51,7 @@ describe("Issue #121 - Cards using cards_javascript render blank until the next 
 
     const card = document.createElement("streamline-card");
     card.setConfig({ template: "js_grid", type: "custom:streamline-card" });
-    expect(card._card.nodeName).toBe("HUI-ERROR-CARD");
+    expect(card._card).toBeUndefined();
 
     parent.appendChild(card);
     card.hass = hass;
@@ -59,7 +60,9 @@ describe("Issue #121 - Cards using cards_javascript render blank until the next 
       expect(card._card.nodeName).toBe("HUI-GRID-CARD");
     });
 
-    expect(card._card.hass).toBe(hass);
+    await vi.waitFor(() => {
+      expect(card._card.hass).toBe(hass);
+    });
     expect(onCardUpdated).toHaveBeenCalled();
   });
 });

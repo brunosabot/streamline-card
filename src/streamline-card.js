@@ -161,6 +161,14 @@ const thrower = (text) => {
         this.retryTemplates();
       }
 
+      if (this._isWaitingForHass === true) {
+        this.initCard();
+        if (this._card !== undefined && this.parentNode) {
+          // The view laid this slot out while it was empty
+          fireEvent(this.parentNode, "card-updated", { value: true });
+        }
+      }
+
       const hasConfigChanged = this.parseConfig();
       if (hasConfigChanged) {
         this.queueUpdate("config");
@@ -237,6 +245,14 @@ const thrower = (text) => {
         return;
       }
 
+      // A JavaScript template only evaluates with hass: creating the card from the raw template
+      // Would hand it an invalid config (a grid without cards, for example)
+      if (this._hasJavascriptTemplate === true && this._hass === undefined) {
+        this._isWaitingForHass = true;
+        return;
+      }
+
+      this._isWaitingForHass = false;
       this.parseConfig();
       if (this._config.type === undefined) {
         thrower("[Streamline Card] You need to define a type");

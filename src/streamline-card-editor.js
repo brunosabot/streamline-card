@@ -1,3 +1,10 @@
+import {
+  collectTemplates,
+  getDashboardTemplates,
+  getTemplatesDashboard,
+  isDashboardSettled,
+  loadDashboardTemplates,
+} from "./dashboardTemplates";
 import { getLovelace, getLovelaceCast } from "./getLovelace-helper";
 import { getRemoteTemplates, loadRemoteTemplates } from "./templateLoader";
 import deepEqual from "./deepEqual-helper";
@@ -10,6 +17,8 @@ export class StreamlineCardEditor extends HTMLElement {
   _hass = undefined;
   _shadow;
   _templates = { ...exampleTile };
+  _templatesDashboard = undefined;
+  _pendingConfig = undefined;
 
   constructor(card) {
     super();
@@ -17,26 +26,32 @@ export class StreamlineCardEditor extends HTMLElement {
     this._shadow = this.shadowRoot || this.attachShadow({ mode: "open" });
 
     const lovelace = getLovelace() || getLovelaceCast();
-    const streamlineTemplates = lovelace?.config?.streamline_templates ?? {};
-    const updateTemplates = () => {
-      this._templates = {
-        ...exampleTile,
-        ...getRemoteTemplates(),
-        ...streamlineTemplates,
-      };
-    };
+    const streamlineTemplates = collectTemplates(lovelace?.config);
 
-    updateTemplates();
-    const remoteTemplateLoader = loadRemoteTemplates();
-    if (remoteTemplateLoader instanceof Promise) {
-      remoteTemplateLoader
-        .catch(() => undefined)
-        .then(() => {
-          updateTemplates();
-          if (this._templates[this._config.template] !== undefined) {
-            this.render();
-          }
-        });
+    const templatesDashboard = getTemplatesDashboard(lovelace?.config);
+    if (templatesDashboard === undefined) {
+      const updateTemplates = () => {
+        this._templates = {
+          ...exampleTile,
+          ...getRemoteTemplates(),
+          ...streamlineTemplates,
+        };
+      };
+
+      updateTemplates();
+      const remoteTemplateLoader = loadRemoteTemplates();
+      if (remoteTemplateLoader instanceof Promise) {
+        remoteTemplateLoader
+          .catch(() => undefined)
+          .then(() => {
+            updateTemplates();
+            if (this._templates[this._config.template] !== undefined) {
+              this.render();
+            }
+          });
+      }
+    } else {
+      this.useTemplatesDashboard(templatesDashboard, streamlineTemplates);
     }
 
     if (this._templates === null) {
@@ -54,6 +69,39 @@ export class StreamlineCardEditor extends HTMLElement {
     this.initialize();
   }
 
+  /* Templates from another dashboard, without the YAML file. A config that names
+     a template not loaded yet waits for that dashboard. */
+  useTemplatesDashboard(urlPath, streamlineTemplates) {
+    const setTemplates = () => {
+      this._templates = {
+        ...exampleTile,
+        ...getDashboardTemplates(urlPath),
+        ...streamlineTemplates,
+      };
+    };
+
+    this._templatesDashboard = urlPath;
+    setTemplates();
+
+    loadDashboardTemplates(urlPath).then(() => {
+      setTemplates();
+
+      const pendingConfig = this._pendingConfig;
+      this._pendingConfig = undefined;
+
+      try {
+        if (pendingConfig !== undefined) {
+          this.setConfig(pendingConfig);
+        } else if (this._hass !== undefined) {
+          this.render();
+        }
+      } catch (error) {
+        this.elements.error.style.display = "block";
+        this.elements.error.innerText = error.message;
+      }
+    });
+  }
+
   get hass() {
     return this._hass;
   }
@@ -64,6 +112,16 @@ export class StreamlineCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
+    if (
+      this._templatesDashboard !== undefined &&
+      isDashboardSettled(this._templatesDashboard) === false &&
+      config.template !== undefined &&
+      this._templates[config.template] === undefined
+    ) {
+      this._pendingConfig = config;
+      return;
+    }
+
     const formattedConfig = StreamlineCardEditor.formatConfig(config);
     const [firstTemplate] = Object.keys(this._templates);
 

@@ -36,7 +36,7 @@ jobs:
         run: pnpm run test:unit --sequence.seed=$CURRENT_TIME
 
   code-formatting:
-    name: Prettier code formatting
+    name: Oxfmt code formatting
     runs-on: ubuntu-24.04
     steps:
       - name: Code Checkout
@@ -61,7 +61,7 @@ jobs:
         run: pnpm run audit:format
 
   code-linting:
-    name: Eslint code linting
+    name: Oxlint code linting
     runs-on: ubuntu-24.04
     steps:
       - name: Code Checkout

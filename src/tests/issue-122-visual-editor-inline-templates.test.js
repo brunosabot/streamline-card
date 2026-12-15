@@ -55,19 +55,16 @@ describe("Issue #122 - Visual editor ignores dashboard templates", () => {
         }),
     ],
     ["rejected", () => Promise.reject(new Error("not found"))],
-  ])(
-    "should offer the dashboard templates when the remote loader is %s",
-    async (_state, load) => {
-      loader.load = load;
-      const editor = new StreamlineCardEditor();
-      await Promise.resolve();
+  ])("should offer the dashboard templates when the remote loader is %s", async (_state, load) => {
+    loader.load = load;
+    const editor = new StreamlineCardEditor();
+    await Promise.resolve();
 
-      expect(() => editor.setConfig(config)).not.toThrow();
-      const [templateSchema] = editor.elements.form.schema;
-      expect(templateSchema.selector.select.options).toContainEqual({
-        label: "docker",
-        value: "docker",
-      });
-    },
-  );
+    expect(() => editor.setConfig(config)).not.toThrow();
+    const [templateSchema] = editor.elements.form.schema;
+    expect(templateSchema.selector.select.options).toContainEqual({
+      label: "docker",
+      value: "docker",
+    });
+  });
 });

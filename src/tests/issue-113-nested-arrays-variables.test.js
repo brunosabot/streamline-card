@@ -37,13 +37,7 @@ describe("Issue #113 - Nested arrays in templates", () => {
                 [
                   [
                     ["power", "menu", "home", "keyboard"],
-                    [
-                      "rewind",
-                      "previous",
-                      "play_pause",
-                      "next",
-                      "fast_forward",
-                    ],
+                    ["rewind", "previous", "play_pause", "next", "fast_forward"],
                   ],
                   [["volume_up"], ["volume_down"]],
                 ],
@@ -60,11 +54,7 @@ describe("Issue #113 - Nested arrays in templates", () => {
     const variables = editor.getVariablesForTemplate("remote_popup");
 
     // Assert
-    expect(variables).toEqual([
-      "popup",
-      "media_player_entity",
-      "remote_entity",
-    ]);
+    expect(variables).toEqual(["popup", "media_player_entity", "remote_entity"]);
   });
 
   it("Then it should ignore JavaScript template delimiters", () => {

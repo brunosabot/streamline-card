@@ -367,7 +367,7 @@ This makes it much easier to manage large sets of templates and share them acros
 
 When you add the card from the dashboard, the visual editor merges three sources into the Template dropdown: the built-in `example_tile`, the `streamline_templates.yaml` file, and the `streamline_templates` block of your dashboard.
 
-- Choose the template in the **Template** dropdown. The editor shows one field per `[[variable]]`, typed from its name: names containing `entity` get an entity picker, `icon` an icon picker, `bool` a toggle, anything else a text field.
+- Choose the template in the **Template** dropdown. The editor shows one field per `[[variable]]`, typed from its name: names containing `entity` get an entity picker, `icon` an icon picker, `area` an area picker, `bool` a toggle, anything else a text field.
 - Object and array variables are not supported in the visual editor: write such cards in YAML.
 - Empty fields are not saved, so the template default applies.
 - A template added to the YAML file may only appear after a browser reload.

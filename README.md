@@ -181,7 +181,7 @@ streamline_templates: !include_dir_named ../streamline_templates/
 
 The `streamline-card` will automatically attempt to load the `streamline_templates.yaml` file from several locations, in the following order:
 
-1. `/config/www/community/streamline-card/templates/streamline_templates.yaml` (URL `/hacsfiles/streamline-card/templates/...`, **recommended with HACS**: this `templates` folder is kept when the card is updated)
+1. `/config/www/community/streamline-card/templates/streamline_templates.yaml` (URL `/hacsfiles/streamline-card/templates/...` or `/local/community/streamline-card/templates/...`, **recommended with HACS**: this `templates` folder is kept when the card is updated)
 2. `/config/www/community/streamline-card/streamline_templates.yaml` (URL `/hacsfiles/streamline-card/...`, HACS folder)
 3. `/config/www/streamline-card/streamline_templates.yaml` (URL `/local/streamline-card/...`, manual installations, never touched by updates)
 

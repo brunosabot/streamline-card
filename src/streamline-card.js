@@ -315,6 +315,7 @@ const thrower = (text) => {
             this.style.setProperty(prop, this._config.style[prop]);
           });
         }
+        this.applyElementCardMod();
       } else if (this._templateConfig.badge) {
         this._card = HELPERS.createBadgeElement(this._config);
       }
@@ -328,6 +329,21 @@ const thrower = (text) => {
       if (this._card.getLayoutOptions === undefined) {
         this.getLayoutOptions = undefined;
       }
+    }
+
+    // Card-mod reads `card_mod` from the config of the element Home Assistant creates (this one),
+    // Never from the element created inside: apply the template's one here, like a `card_mod`
+    // Written on the streamline-card itself.
+    applyElementCardMod() {
+      const cardMod = this._templateConfig.element?.card_mod;
+      const CardMod = customElements.get("card-mod");
+      if (cardMod === undefined || CardMod?.applyToElement === undefined) {
+        return;
+      }
+
+      CardMod.applyToElement(this, "element", this._config.card_mod ?? cardMod, {
+        config: this._config,
+      });
     }
 
     static getConfigElement() {

@@ -177,7 +177,7 @@ streamline_templates: !include_dir_named ../streamline_templates/
 
 ##### ⚡️ Automatic Template File Loading and Fallback Locations
 
-> **Note:** An example template file, `streamline_templates.example.yaml`, is provided in the `dist/` directory of this repository. You can copy this file to any of the supported locations (such as `/config/www/community/streamline-card/` or `/config/www/streamline-card/`) and rename it to `streamline_templates.yaml` to get started quickly with your own templates.
+> **Note:** An example template file, `streamline_templates.example.yaml`, is provided in the `dist/` directory of this repository. You can copy this file to `/config/www/streamline-card/` and rename it to `streamline_templates.yaml` to get started quickly with your own templates.
 
 The `streamline-card` will automatically attempt to load the `streamline_templates.yaml` file from several locations, in the following order:
 
@@ -189,9 +189,13 @@ If the file is not found in the first location, the card will try the next, and 
 
 **What does this mean for you?**
 
-- You can place your `streamline_templates.yaml` file in any of these locations, depending on how you installed the card and your Home Assistant directory structure.
+- Keep your `streamline_templates.yaml` in `/config/www/streamline-card/`.
 - Only one file is needed; the card will use the first one it finds.
 - This makes it easy to provide or override templates without modifying the card code.
+
+> [!WARNING]
+>
+> Updating or redownloading the card replaces its `/config/www/community/streamline-card/` folder: a `streamline_templates.yaml` (or an included file) stored there is deleted. **Move** it to `/config/www/streamline-card/` before updating (don't just copy it).
 
 </details>
 

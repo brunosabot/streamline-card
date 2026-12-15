@@ -23,6 +23,7 @@ const thrower = (text) => {
     _originalConfig = undefined;
     _hass = undefined;
     _card = undefined;
+    _errorCard = undefined;
     _shadow;
     _inlineTemplates = {};
     _templates = {};
@@ -156,6 +157,9 @@ const thrower = (text) => {
 
     set hass(hass) {
       this._hass = hass;
+      if (this._errorCard) {
+        this._errorCard.hass = hass;
+      }
 
       if (this._isWaitingForLovelace === true) {
         this.retryTemplates();
@@ -175,15 +179,53 @@ const thrower = (text) => {
       if (this._templateConfig !== undefined) {
         this.initCard();
       } else if (getIsTemplateLoaded() !== true) {
-        loadRemoteTemplates().then(() => {
-          this.initTemplates();
-          if (this._isWaitingForLovelace) {
-            return;
-          }
-          this.initCard();
-          fireEvent(this.parentNode, "card-updated", { value: true });
-        });
+        loadRemoteTemplates()
+          .catch(() => undefined)
+          .then(() => this.renderLoadedTemplates());
       }
+    }
+
+    renderLoadedTemplates() {
+      try {
+        this.initTemplates();
+        if (this._isWaitingForLovelace) {
+          return;
+        }
+        if (this._templateConfig === undefined) {
+          this.showError(
+            `The template "${this._originalConfig.template}" doesn't exist in streamline_templates (streamline_templates.yaml couldn't be loaded)`,
+          );
+          return;
+        }
+        this.initCard();
+        if (this.parentNode) {
+          fireEvent(this.parentNode, "card-updated", { value: true });
+        }
+      } catch (error) {
+        this.showError(error.message);
+      }
+    }
+
+    showError(message) {
+      this.clearError();
+      this._errorCard = HELPERS.createCardElement({
+        type: "error",
+        error: message,
+        message,
+        origConfig: this._originalConfig,
+      });
+      if (this._hass) {
+        this._errorCard.hass = this._hass;
+      }
+      this._shadow.appendChild(this._errorCard);
+      if (this.parentNode) {
+        fireEvent(this.parentNode, "card-updated", { value: true });
+      }
+    }
+
+    clearError() {
+      this._errorCard?.remove();
+      this._errorCard = undefined;
     }
 
     retryTemplates() {
@@ -236,6 +278,7 @@ const thrower = (text) => {
       if (this._card !== undefined) {
         return;
       }
+      this.clearError();
 
       this.parseConfig();
       if (this._config.type === undefined) {

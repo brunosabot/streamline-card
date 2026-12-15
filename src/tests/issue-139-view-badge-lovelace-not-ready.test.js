@@ -32,8 +32,7 @@ vi.mock("../templateLoader", () => ({
   loadRemoteTemplates: () => Promise.resolve(true),
 }));
 
-window.loadCardHelpers = () =>
-  Promise.resolve({ createBadgeElement, createCardElement });
+window.loadCardHelpers = () => Promise.resolve({ createBadgeElement, createCardElement });
 
 describe("Issue #139 - View badge before Lovelace is ready", () => {
   it("renders a remote template while Lovelace is not reachable yet", async () => {

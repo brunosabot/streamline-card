@@ -20,8 +20,7 @@ vi.mock("../getLovelace-helper", () => ({
       streamline_templates: {
         js_grid: {
           card: {
-            cards_javascript:
-              'return [{ type: "markdown", content: "hello" }];',
+            cards_javascript: 'return [{ type: "markdown", content: "hello" }];',
             columns: 1,
             type: "grid",
           },
@@ -37,9 +36,7 @@ describe("Issue #121 - Cards using cards_javascript render blank until the next 
     window.loadCardHelpers = () =>
       Promise.resolve({
         createCardElement: (config) =>
-          document.createElement(
-            Array.isArray(config.cards) ? "hui-grid-card" : "hui-error-card",
-          ),
+          document.createElement(Array.isArray(config.cards) ? "hui-grid-card" : "hui-error-card"),
       });
     await import("../streamline-card");
     await customElements.whenDefined("streamline-card");

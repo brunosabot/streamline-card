@@ -12,9 +12,7 @@ import { describe, expect, it, vi } from "vitest";
  * dashboard's `streamline_templates`.
  */
 const createCardElement = vi.fn(() => document.createElement("div"));
-const fetchMock = vi.fn(() =>
-  Promise.resolve({ ok: false, text: () => Promise.resolve("") }),
-);
+const fetchMock = vi.fn(() => Promise.resolve({ ok: false, text: () => Promise.resolve("") }));
 
 vi.mock("../getLovelace-helper", () => ({
   getLovelace: () => ({

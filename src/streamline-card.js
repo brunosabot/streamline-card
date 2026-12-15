@@ -322,10 +322,7 @@ const thrower = (text) => {
       if (this._card.getCardSize === undefined) {
         this.getCardSize = undefined;
       }
-      if (
-        this._card.getGridOptions === undefined &&
-        this._config.grid_options === undefined
-      ) {
+      if (this._card.getGridOptions === undefined && this._config.grid_options === undefined) {
         this.getGridOptions = undefined;
       }
       if (this._card.getLayoutOptions === undefined) {

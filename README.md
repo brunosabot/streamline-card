@@ -177,19 +177,19 @@ streamline_templates: !include_dir_named ../streamline_templates/
 
 ##### ⚡️ Automatic Template File Loading and Fallback Locations
 
-> **Note:** An example template file, `streamline_templates.example.yaml`, is provided in the `dist/` directory of this repository. You can copy this file to any of the supported locations (`/config/www/community/streamline-card/templates/` or `/config/www/streamline-card/`) and rename it to `streamline_templates.yaml` to get started quickly with your own templates.
+> **Note:** An example template file, `streamline_templates.example.yaml`, is provided in the `dist/` directory of this repository. You can copy this file to any of the supported locations (such as `/config/www/community/streamline-card/` or `/config/www/streamline-card/`) and rename it to `streamline_templates.yaml` to get started quickly with your own templates.
 
 The `streamline-card` will automatically attempt to load the `streamline_templates.yaml` file from several locations, in the following order:
 
-1. `/config/www/community/streamline-card/templates/streamline_templates.yaml` (URL `/hacsfiles/streamline-card/templates/...` or `/local/community/streamline-card/templates/...`, **recommended with HACS**: this `templates` folder is kept when the card is updated)
-2. `/config/www/community/streamline-card/streamline_templates.yaml` (URL `/hacsfiles/streamline-card/...`, HACS folder)
-3. `/config/www/streamline-card/streamline_templates.yaml` (URL `/local/streamline-card/...`, manual installations, never touched by updates)
+1. `/hacsfiles/streamline-card/streamline_templates.yaml` (HACS installations, served by HACS)
+2. `/config/www/streamline-card/streamline_templates.yaml` (URL `/local/streamline-card/...`, manual installations)
+3. `/config/www/community/streamline-card/streamline_templates.yaml` (URL `/local/community/streamline-card/...`, HACS folder)
 
 If the file is not found in the first location, the card will try the next, and so on.
 
-> [!WARNING]
+> [!NOTE]
 >
-> HACS and the Home Assistant marketplace empty the card's folder (`/config/www/community/streamline-card/`) on every update and only write the files of the release. A `streamline_templates.yaml` stored directly in it is deleted. Keep your templates (and the files you `!include`) in its `templates` folder, which is kept, or in `/config/www/streamline-card/`. Back up the file before updating. This fallback mechanism ensures maximum compatibility with different Home Assistant setups.
+> HACS and the Home Assistant marketplace empty the card's folder (`/config/www/community/streamline-card/`) on every update and only write the files of the release. `hacs.json` declares `streamline_templates.yaml` as persistent, so that one file is kept. Any other file in that folder (for example files you `!include`) is deleted: keep them in `/config/www/streamline-card/`, which updates never touch, and back up your templates before updating. This fallback mechanism ensures maximum compatibility with different Home Assistant setups.
 
 **What does this mean for you?**
 

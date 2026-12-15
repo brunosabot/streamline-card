@@ -47,21 +47,11 @@ const fetchRemoteTemplates = async (url) => {
 
 export const loadRemoteTemplates = () => {
   const filename = "streamline-card/streamline_templates.yaml";
-  // The marketplace keeps `templates/` (hacs.json) across updates and empties the rest of the folder
-  const persistent = "streamline-card/templates/streamline_templates.yaml";
-  const urls = [
-    `/hacsfiles/${persistent}`,
-    `/hacsfiles/${filename}`,
-    `/local/${filename}`,
-    `/local/community/${persistent}`,
-    `/local/community/${filename}`,
-  ];
 
   if (isTemplateLoaded === null) {
-    isTemplateLoaded = urls.reduce(
-      (previous, url) => previous.catch(() => fetchRemoteTemplates(url)),
-      Promise.reject(new Error("not loaded")),
-    );
+    isTemplateLoaded = fetchRemoteTemplates(`/hacsfiles/${filename}`)
+      .catch(() => fetchRemoteTemplates(`/local/${filename}`))
+      .catch(() => fetchRemoteTemplates(`/local/community/${filename}`));
   }
 
   return isTemplateLoaded;

@@ -13,12 +13,7 @@ var findLovelaceCast = () => {
 	root &&= root.querySelector("hc-lovelace");
 	root &&= root.shadowRoot;
 	root &&= root.querySelector("hui-view");
-	if (root) {
-		const ll = root.lovelace;
-		ll.current_view = root.___curView;
-		return ll;
-	}
-	return null;
+	return root?.lovelace ? root : null;
 };
 var findLovelace = () => {
 	let root = document.querySelector("home-assistant");
@@ -30,12 +25,12 @@ var findLovelace = () => {
 	root &&= root.querySelector("ha-panel-lovelace");
 	root &&= root.shadowRoot;
 	root &&= root.querySelector("hui-root");
-	if (root) {
-		const ll = root.lovelace;
-		ll.current_view = root.___curView;
-		return ll;
-	}
-	return null;
+	return root?.lovelace ? root : null;
+};
+var readLovelace = (root) => {
+	const ll = root.lovelace;
+	ll.current_view = root.___curView;
+	return ll;
 };
 var clearLovelaceCache = () => {
 	lovelaceCache = {
@@ -57,24 +52,30 @@ var clearCacheOnPathChange = (dashboardPath) => {
 var getLovelaceCast = () => {
 	const dashboardPath = getCurrentPath();
 	clearCacheOnPathChange(dashboardPath);
-	if (lovelaceCastCache.ref !== null) return lovelaceCastCache.ref;
-	const ll = findLovelaceCast();
-	if (ll) lovelaceCastCache = {
-		path: dashboardPath,
-		ref: ll
-	};
-	return ll;
+	if (lovelaceCastCache.ref !== null) return readLovelace(lovelaceCastCache.ref);
+	const root = findLovelaceCast();
+	if (root) {
+		lovelaceCastCache = {
+			path: dashboardPath,
+			ref: root
+		};
+		return readLovelace(root);
+	}
+	return null;
 };
 var getLovelace = () => {
 	const dashboardPath = getCurrentPath();
 	clearCacheOnPathChange(dashboardPath);
-	if (lovelaceCache.ref !== null) return lovelaceCache.ref;
-	const ll = findLovelace();
-	if (ll) lovelaceCache = {
-		path: dashboardPath,
-		ref: ll
-	};
-	return ll;
+	if (lovelaceCache.ref !== null) return readLovelace(lovelaceCache.ref);
+	const root = findLovelace();
+	if (root) {
+		lovelaceCache = {
+			path: dashboardPath,
+			ref: root
+		};
+		return readLovelace(root);
+	}
+	return null;
 };
 // src/deepEqual-helper.js
 var compareArraysDeep = (arr1, arr2, compareFn) => {
@@ -5887,19 +5888,19 @@ var StreamlineCardEditor = class StreamlineCardEditor extends HTMLElement {
 		this._card = card;
 		this._shadow = this.shadowRoot || this.attachShadow({ mode: "open" });
 		const streamlineTemplates = (getLovelace() || getLovelaceCast())?.config?.streamline_templates ?? {};
-		const remoteTemplateLoader = loadRemoteTemplates();
-		if (remoteTemplateLoader instanceof Promise) remoteTemplateLoader.then(() => {
+		const updateTemplates = () => {
 			this._templates = {
 				...exampleTile_default,
 				...getRemoteTemplates(),
 				...streamlineTemplates
 			};
-		});
-		else this._templates = {
-			...exampleTile_default,
-			...getRemoteTemplates(),
-			...streamlineTemplates
 		};
+		updateTemplates();
+		const remoteTemplateLoader = loadRemoteTemplates();
+		if (remoteTemplateLoader instanceof Promise) remoteTemplateLoader.catch(() => void 0).then(() => {
+			updateTemplates();
+			if (this._templates[this._config.template] !== void 0) this.render();
+		});
 		if (this._templates === null) throw new Error("The object streamline_templates doesn't exist in your main lovelace config.");
 		this._config = {
 			template: Object.keys(this._templates)[0],
@@ -5973,14 +5974,14 @@ var StreamlineCardEditor = class StreamlineCardEditor extends HTMLElement {
 		const variables = {};
 		const templateConfig = this._templates[template];
 		if (typeof templateConfig === "undefined") throw new Error(`The template "${template}" doesn't exist in streamline_templates`);
-		[...JSON.stringify(templateConfig).matchAll(/\[\[(?<name>.*?)\]\]/gu)].forEach(([, name]) => {
+		[...JSON.stringify(templateConfig).matchAll(/\[\[(?<name>[^[\]",]+?)\]\]/gu)].forEach(([, name]) => {
 			variables[name] = name;
 		});
 		const configKeys = Object.keys(this._config.variables);
 		return Object.keys(variables).sort((varA, varB) => {
 			const ai = configKeys.indexOf(varA);
 			const bi = configKeys.indexOf(varB);
-			return (ai === -1 ? Infinity : ai) - (bi === -1 ? Infinity : bi);
+			return (ai === -1 ? 1e400 : ai) - (bi === -1 ? 1e400 : bi);
 		});
 	}
 	saveConfig(newConfig) {
@@ -6133,7 +6134,7 @@ var replaceWithKeyValue = (stringTemplate, key, value) => {
 	if (typeof value === "number" || typeof value === "boolean") {
 		let rxp = primitiveRegexMap.get(key);
 		if (rxp === void 0) {
-			rxp = new RegExp(`["'\`]?\\[\\[${key}\\]\\]["'\`]?`, "gmu");
+			rxp = new RegExp(`(["'\`])\\[\\[${key}\\]\\]\\1|\\[\\[${key}\\]\\]`, "gmu");
 			primitiveRegexMap.set(key, rxp);
 		}
 		return stringTemplate.replaceAll(rxp, value);
@@ -6246,7 +6247,7 @@ function evaluateConfig(templateConfig, variables, options) {
 	return config;
 }
 // package.json
-var version = "0.2.2";
+var version = "0.2.3-beta.2";
 // src/streamline-card.js
 var thrower = (text) => {
 	if (getIsTemplateLoaded() === true) throw new Error(text);
@@ -6306,6 +6307,8 @@ var thrower = (text) => {
 					this._shadow.removeChild(this._card);
 					this.createCard();
 					this._shadow.appendChild(this._card);
+					this.updateCardHass();
+					fireEvent(this.parentNode, "card-updated", { value: true });
 				});
 				else this._card.setConfig?.(this._config);
 				if (this.parentNode.config === void 0 || this._config.visibility === void 0) return;
@@ -6346,6 +6349,7 @@ var thrower = (text) => {
 		}
 		set hass(hass) {
 			this._hass = hass;
+			if (this._isWaitingForLovelace === true) this.retryTemplates();
 			if (this.parseConfig()) this.queueUpdate("config");
 			this.queueUpdate("hass");
 		}
@@ -6354,9 +6358,15 @@ var thrower = (text) => {
 			if (this._templateConfig !== void 0) this.initCard();
 			else if (getIsTemplateLoaded() !== true) loadRemoteTemplates().then(() => {
 				this.initTemplates();
+				if (this._isWaitingForLovelace) return;
 				this.initCard();
 				fireEvent(this.parentNode, "card-updated", { value: true });
 			});
+		}
+		retryTemplates() {
+			if (!(getLovelace() || getLovelaceCast())) return;
+			this.prepareTemplates();
+			if (this._card !== void 0 && this.parentNode) fireEvent(this.parentNode, "card-updated", { value: true });
 		}
 		parseConfig() {
 			if (this._templateConfig === void 0) return false;
@@ -6386,13 +6396,15 @@ var thrower = (text) => {
 		}
 		initTemplates() {
 			const lovelace = getLovelace() || getLovelaceCast();
-			this._inlineTemplates = lovelace.config.streamline_templates ?? {};
+			this._inlineTemplates = lovelace?.config?.streamline_templates ?? {};
 			this._templates = {
 				...exampleTile_default,
 				...getRemoteTemplates(),
 				...this._inlineTemplates
 			};
 			this._templateConfig = this._templates[this._originalConfig.template];
+			this._isWaitingForLovelace = !this._templateConfig && !lovelace;
+			if (this._isWaitingForLovelace) return;
 			if (!this._templateConfig) return thrower(`The template "${this._originalConfig.template}" doesn't exist in streamline_templates`);
 			const { badge, card, element } = this._templateConfig;
 			const definedCount = [
@@ -6412,7 +6424,10 @@ var thrower = (text) => {
 			return this._card?.getLayoutOptions?.() ?? {};
 		}
 		getGridOptions() {
-			return this._card?.getGridOptions?.() ?? {};
+			return {
+				...this._card?.getGridOptions?.(),
+				...this._config?.grid_options
+			};
 		}
 		createCard() {
 			if (this._templateConfig.card) this._card = HELPERS.createCardElement(this._config);
@@ -6421,10 +6436,17 @@ var thrower = (text) => {
 				if (this._config.style) Object.keys(this._config.style).forEach((prop) => {
 					this.style.setProperty(prop, this._config.style[prop]);
 				});
+				this.applyElementCardMod();
 			} else if (this._templateConfig.badge) this._card = HELPERS.createBadgeElement(this._config);
 			if (this._card.getCardSize === void 0) this.getCardSize = void 0;
-			if (this._card.getGridOptions === void 0) this.getGridOptions = void 0;
+			if (this._card.getGridOptions === void 0 && this._config.grid_options === void 0) this.getGridOptions = void 0;
 			if (this._card.getLayoutOptions === void 0) this.getLayoutOptions = void 0;
+		}
+		applyElementCardMod() {
+			const cardMod = this._templateConfig.element?.card_mod;
+			const CardMod = customElements.get("card-mod");
+			if (cardMod === void 0 || CardMod?.applyToElement === void 0) return;
+			CardMod.applyToElement(this, "element", this._config.card_mod ?? cardMod, { config: this._config });
 		}
 		static getConfigElement() {
 			return document.createElement("streamline-card-editor");

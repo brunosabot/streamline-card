@@ -185,7 +185,11 @@ The `streamline-card` will automatically attempt to load the `streamline_templat
 2. `/config/www/streamline-card/streamline_templates.yaml` (URL `/local/streamline-card/...`, manual installations)
 3. `/config/www/community/streamline-card/streamline_templates.yaml` (URL `/local/community/streamline-card/...`, HACS folder)
 
-If the file is not found in the first location, the card will try the next, and so on. This fallback mechanism ensures maximum compatibility with different Home Assistant setups.
+If the file is not found in the first location, the card will try the next, and so on.
+
+> [!NOTE]
+>
+> HACS and the Home Assistant marketplace empty the card's folder (`/config/www/community/streamline-card/`) on every update and only write the files of the release. `hacs.json` declares `streamline_templates.yaml` as persistent, so that one file is kept. Any other file in that folder (for example files you `!include`) is deleted: keep them in `/config/www/streamline-card/`, which updates never touch, and back up your templates before updating. This fallback mechanism ensures maximum compatibility with different Home Assistant setups.
 
 **What does this mean for you?**
 

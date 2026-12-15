@@ -44,7 +44,11 @@ export const replaceWithKeyValue = (stringTemplate, key, value) => {
     basicRegexMap.set(key, rxp);
   }
 
-  return stringTemplate.replaceAll(rxp, value);
+  // The template is serialized JSON: escape the text so line breaks, quotes and backslashes
+  // Stay valid inside a JSON string, and keep `$` patterns out of the replacement.
+  const escaped = JSON.stringify(String(value)).slice(1, -1);
+
+  return stringTemplate.replaceAll(rxp, () => escaped);
 };
 
 /**

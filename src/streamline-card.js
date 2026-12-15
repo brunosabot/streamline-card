@@ -1,9 +1,5 @@
 import "./streamline-card-editor";
-import {
-  getIsTemplateLoaded,
-  getRemoteTemplates,
-  loadRemoteTemplates,
-} from "./templateLoader";
+import { getIsTemplateLoaded, getRemoteTemplates, loadRemoteTemplates } from "./templateLoader";
 import { getLovelace, getLovelaceCast } from "./getLovelace-helper";
 import deepEqual from "./deepEqual-helper";
 import evaluateConfig from "./evaluateConfig-helper";
@@ -18,9 +14,7 @@ const thrower = (text) => {
 };
 
 (async function initializeStreamlineCard() {
-  const HELPERS = window.loadCardHelpers
-    ? await window.loadCardHelpers()
-    : undefined;
+  const HELPERS = window.loadCardHelpers ? await window.loadCardHelpers() : undefined;
 
   class StreamlineCard extends HTMLElement {
     _editMode = false;
@@ -99,23 +93,19 @@ const thrower = (text) => {
             this._shadow.removeChild(this._card);
             this.createCard();
             this._shadow.appendChild(this._card);
+            this.updateCardHass();
+            fireEvent(this.parentNode, "card-updated", { value: true });
           });
         } else {
           this._card.setConfig?.(this._config);
         }
 
-        if (
-          this.parentNode.config === undefined ||
-          this._config.visibility === undefined
-        ) {
+        if (this.parentNode.config === undefined || this._config.visibility === undefined) {
           return;
         }
 
         const hasVisibilityChanged =
-          deepEqual(
-            this._config.visibility,
-            this.parentNode.config.visibility,
-          ) === false;
+          deepEqual(this._config.visibility, this.parentNode.config.visibility) === false;
 
         if (hasVisibilityChanged) {
           this.parentNode.config = {
@@ -132,19 +122,13 @@ const thrower = (text) => {
       this.queueUpdate("editMode");
       this.queueUpdate("hass");
 
-      window.addEventListener(
-        "streamline-templates-updated",
-        this._templatesUpdatedListener,
-      );
+      window.addEventListener("streamline-templates-updated", this._templatesUpdatedListener);
     }
 
     disconnectedCallback() {
       this._isConnected = false;
 
-      window.removeEventListener(
-        "streamline-templates-updated",
-        this._templatesUpdatedListener,
-      );
+      window.removeEventListener("streamline-templates-updated", this._templatesUpdatedListener);
 
       // Cancel any pending animation frame to prevent updates after disconnect
       if (this._rafId !== null) {
@@ -173,6 +157,10 @@ const thrower = (text) => {
     set hass(hass) {
       this._hass = hass;
 
+      if (this._isWaitingForLovelace === true) {
+        this.retryTemplates();
+      }
+
       const hasConfigChanged = this.parseConfig();
       if (hasConfigChanged) {
         this.queueUpdate("config");
@@ -189,9 +177,23 @@ const thrower = (text) => {
       } else if (getIsTemplateLoaded() !== true) {
         loadRemoteTemplates().then(() => {
           this.initTemplates();
+          if (this._isWaitingForLovelace) {
+            return;
+          }
           this.initCard();
           fireEvent(this.parentNode, "card-updated", { value: true });
         });
+      }
+    }
+
+    retryTemplates() {
+      if (!(getLovelace() || getLovelaceCast())) {
+        return;
+      }
+
+      this.prepareTemplates();
+      if (this._card !== undefined && this.parentNode) {
+        fireEvent(this.parentNode, "card-updated", { value: true });
       }
     }
 
@@ -202,17 +204,12 @@ const thrower = (text) => {
 
       const oldParsedConfig = this._config ?? {};
 
-      this._config = evaluateConfig(
-        this._templateConfig,
-        this._originalConfig.variables,
-        {
-          hasJavascript: this._hasJavascriptTemplate,
-          hass: this._hass,
-        },
-      );
+      this._config = evaluateConfig(this._templateConfig, this._originalConfig.variables, {
+        hasJavascript: this._hasJavascriptTemplate,
+        hass: this._hass,
+      });
 
-      const hasConfigChanged =
-        deepEqual(oldParsedConfig, this._config) === false;
+      const hasConfigChanged = deepEqual(oldParsedConfig, this._config) === false;
 
       return hasConfigChanged;
     }
@@ -253,7 +250,7 @@ const thrower = (text) => {
     initTemplates() {
       const lovelace = getLovelace() || getLovelaceCast();
 
-      this._inlineTemplates = lovelace.config.streamline_templates ?? {};
+      this._inlineTemplates = lovelace?.config?.streamline_templates ?? {};
       this._templates = {
         ...exampleTile,
         ...getRemoteTemplates(),
@@ -262,21 +259,30 @@ const thrower = (text) => {
 
       this._templateConfig = this._templates[this._originalConfig.template];
 
+      // View badges and footers get their config before hui-root exposes
+      // Lovelace: wait for a hass update instead of failing for good
+      this._isWaitingForLovelace = !this._templateConfig && !lovelace;
+      if (this._isWaitingForLovelace) {
+        return undefined;
+      }
+
       if (!this._templateConfig) {
         return thrower(
           `The template "${this._originalConfig.template}" doesn't exist in streamline_templates`,
         );
-      } else if (!(this._templateConfig.card || this._templateConfig.element)) {
-        return thrower(
-          "You should define either a card or an element in the template",
-        );
-      } else if (this._templateConfig.card && this._templateConfig.element) {
-        return thrower("You can define a card and an element in the template");
       }
 
-      this._hasJavascriptTemplate = JSON.stringify(
-        this._templateConfig ?? "",
-      ).includes("_javascript");
+      const { badge, card, element } = this._templateConfig;
+      const definedCount = [badge, card, element].filter(Boolean).length;
+      if (definedCount === 0) {
+        return thrower("You should define either a card, an element or a badge in the template");
+      } else if (definedCount > 1) {
+        return thrower("You can only define one of card, element or badge in the template");
+      }
+
+      this._hasJavascriptTemplate = JSON.stringify(this._templateConfig ?? "").includes(
+        "_javascript",
+      );
 
       return undefined;
     }
@@ -291,7 +297,12 @@ const thrower = (text) => {
     }
 
     getGridOptions() {
-      return this._card?.getGridOptions?.() ?? {};
+      // Home Assistant only reads grid_options from the streamline-card config:
+      // The ones defined in the template must be exposed here
+      return {
+        ...this._card?.getGridOptions?.(),
+        ...this._config?.grid_options,
+      };
     }
 
     createCard() {
@@ -304,12 +315,14 @@ const thrower = (text) => {
             this.style.setProperty(prop, this._config.style[prop]);
           });
         }
+      } else if (this._templateConfig.badge) {
+        this._card = HELPERS.createBadgeElement(this._config);
       }
 
       if (this._card.getCardSize === undefined) {
         this.getCardSize = undefined;
       }
-      if (this._card.getGridOptions === undefined) {
+      if (this._card.getGridOptions === undefined && this._config.grid_options === undefined) {
         this.getGridOptions = undefined;
       }
       if (this._card.getLayoutOptions === undefined) {

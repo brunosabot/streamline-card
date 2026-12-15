@@ -116,6 +116,8 @@ const missingTemplateMessage = (template, dashboard) => {
             this._shadow.removeChild(this._card);
             this.createCard();
             this._shadow.appendChild(this._card);
+            this.updateCardHass();
+            fireEvent(this.parentNode, "card-updated", { value: true });
           });
         } else {
           this._card.setConfig?.(this._config);
@@ -178,6 +180,10 @@ const missingTemplateMessage = (template, dashboard) => {
     set hass(hass) {
       this._hass = hass;
 
+      if (this._isWaitingForLovelace === true) {
+        this.retryTemplates();
+      }
+
       const hasConfigChanged = this.parseConfig();
       if (hasConfigChanged) {
         this.queueUpdate("config");
@@ -216,9 +222,23 @@ const missingTemplateMessage = (template, dashboard) => {
       } else if (getIsTemplateLoaded() !== true) {
         loadRemoteTemplates().then(() => {
           this.initTemplates();
+          if (this._isWaitingForLovelace) {
+            return;
+          }
           this.initCard();
           fireEvent(this.parentNode, "card-updated", { value: true });
         });
+      }
+    }
+
+    retryTemplates() {
+      if (!(getLovelace() || getLovelaceCast())) {
+        return;
+      }
+
+      this.prepareTemplates();
+      if (this._card !== undefined && this.parentNode) {
+        fireEvent(this.parentNode, "card-updated", { value: true });
       }
     }
 
@@ -274,10 +294,10 @@ const missingTemplateMessage = (template, dashboard) => {
 
     initTemplates() {
       const lovelace = getLovelace() || getLovelaceCast();
-      const dashboard = getTemplatesDashboard(lovelace.config);
+      const dashboard = getTemplatesDashboard(lovelace?.config);
 
       this._templatesDashboard = dashboard;
-      this._inlineTemplates = collectTemplates(lovelace.config);
+      this._inlineTemplates = collectTemplates(lovelace?.config);
       this._templates = {
         ...exampleTile,
         // A templates dashboard replaces the YAML file for this dashboard
@@ -286,6 +306,13 @@ const missingTemplateMessage = (template, dashboard) => {
       };
 
       this._templateConfig = this._templates[this._originalConfig.template];
+
+      // View badges and footers get their config before hui-root exposes
+      // Lovelace: wait for a hass update instead of failing for good
+      this._isWaitingForLovelace = !this._templateConfig && !lovelace;
+      if (this._isWaitingForLovelace) {
+        return undefined;
+      }
 
       return this.validateTemplate();
     }
@@ -330,7 +357,12 @@ const missingTemplateMessage = (template, dashboard) => {
     }
 
     getGridOptions() {
-      return this._card?.getGridOptions?.() ?? {};
+      // Home Assistant only reads grid_options from the streamline-card config:
+      // The ones defined in the template must be exposed here
+      return {
+        ...this._card?.getGridOptions?.(),
+        ...this._config?.grid_options,
+      };
     }
 
     createCard() {
@@ -343,6 +375,7 @@ const missingTemplateMessage = (template, dashboard) => {
             this.style.setProperty(prop, this._config.style[prop]);
           });
         }
+        this.applyElementCardMod();
       } else if (this._templateConfig.badge) {
         this._card = HELPERS.createBadgeElement(this._config);
       }
@@ -350,12 +383,27 @@ const missingTemplateMessage = (template, dashboard) => {
       if (this._card.getCardSize === undefined) {
         this.getCardSize = undefined;
       }
-      if (this._card.getGridOptions === undefined) {
+      if (this._card.getGridOptions === undefined && this._config.grid_options === undefined) {
         this.getGridOptions = undefined;
       }
       if (this._card.getLayoutOptions === undefined) {
         this.getLayoutOptions = undefined;
       }
+    }
+
+    // Card-mod reads `card_mod` from the config of the element Home Assistant creates (this one),
+    // Never from the element created inside: apply the template's one here, like a `card_mod`
+    // Written on the streamline-card itself.
+    applyElementCardMod() {
+      const cardMod = this._templateConfig.element?.card_mod;
+      const CardMod = customElements.get("card-mod");
+      if (cardMod === undefined || CardMod?.applyToElement === undefined) {
+        return;
+      }
+
+      CardMod.applyToElement(this, "element", this._config.card_mod ?? cardMod, {
+        config: this._config,
+      });
     }
 
     static getConfigElement() {

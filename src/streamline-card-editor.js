@@ -30,21 +30,25 @@ export class StreamlineCardEditor extends HTMLElement {
 
     const templatesDashboard = getTemplatesDashboard(lovelace?.config);
     if (templatesDashboard === undefined) {
-      const remoteTemplateLoader = loadRemoteTemplates();
-      if (remoteTemplateLoader instanceof Promise) {
-        remoteTemplateLoader.then(() => {
-          this._templates = {
-            ...exampleTile,
-            ...getRemoteTemplates(),
-            ...streamlineTemplates,
-          };
-        });
-      } else {
+      const updateTemplates = () => {
         this._templates = {
           ...exampleTile,
           ...getRemoteTemplates(),
           ...streamlineTemplates,
         };
+      };
+
+      updateTemplates();
+      const remoteTemplateLoader = loadRemoteTemplates();
+      if (remoteTemplateLoader instanceof Promise) {
+        remoteTemplateLoader
+          .catch(() => undefined)
+          .then(() => {
+            updateTemplates();
+            if (this._templates[this._config.template] !== undefined) {
+              this.render();
+            }
+          });
       }
     } else {
       this.useTemplatesDashboard(templatesDashboard, streamlineTemplates);
@@ -201,7 +205,7 @@ export class StreamlineCardEditor extends HTMLElement {
     }
 
     const stringTemplate = JSON.stringify(templateConfig);
-    const variablesRegex = /\[\[(?<name>.*?)\]\]/gu;
+    const variablesRegex = /\[\[(?<name>[^[\]",]+?)\]\]/gu;
 
     [...stringTemplate.matchAll(variablesRegex)].forEach(([, name]) => {
       variables[name] = name;

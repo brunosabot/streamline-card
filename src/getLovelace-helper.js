@@ -8,7 +8,7 @@ const findLovelaceCast = () => {
   root &&= root.shadowRoot;
   root &&= root.querySelector("hui-view");
 
-  return root || null;
+  return root?.lovelace ? root : null;
 };
 
 const findLovelace = () => {
@@ -24,7 +24,7 @@ const findLovelace = () => {
   root &&= root.shadowRoot;
   root &&= root.querySelector("hui-root");
 
-  return root || null;
+  return root?.lovelace ? root : null;
 };
 
 // Home Assistant replaces the element's lovelace object on save.

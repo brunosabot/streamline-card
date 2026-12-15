@@ -192,6 +192,9 @@ If the file is not found in the first location, the card will try the next, and 
 - You can place your `streamline_templates.yaml` file in any of these locations, depending on how you installed the card and your Home Assistant directory structure.
 - Only one file is needed; the card will use the first one it finds.
 - This makes it easy to provide or override templates without modifying the card code.
+- Nothing needs to be added to your dashboard configuration for this file: the card finds it by itself, so no `streamline-card: !include ...` line is needed. Reload your browser page after editing it.
+- The file is optional. The card only requests it for a template that is not defined in your dashboard, so a setup that uses only dashboard templates never requests it. If you see a `404` for `streamline_templates.yaml` in your browser console, it is harmless: create an empty file in one of these locations to silence it.
+- To split a large file into one file per template, use [`!include`](#step-6-splitting-configuration-with-include) inside `streamline_templates.yaml`. The included files are downloaded by your browser, so they must live under `/config/www/`: the card cannot read other folders of your configuration.
 
 </details>
 
@@ -219,6 +222,10 @@ streamline_templates:
       icon: "[[light_icon]]"
       entity: "[[light_entity]]"
 ```
+
+> [!NOTE]
+>
+> Templates defined in a dashboard's raw configuration are available **in that dashboard only**. To share templates with every dashboard, use the `streamline_templates.yaml` file of Method 1.
 
 </details>
 
@@ -586,13 +593,18 @@ If you're having issues:
    - Check that the resource is properly loaded
    - Check your browser's console for errors
 
-2. **Template Not Working:**
+2. **404 for `streamline_templates.yaml` in the console:**
+
+   - It is harmless: the file is optional, see « Automatic Template File Loading » above
+   - Create an empty `streamline_templates.yaml` in one of the listed locations to silence it
+
+3. **Template Not Working:**
 
    - Verify your template syntax
    - Check that all required variables are provided
    - Look for YAML formatting errors
 
-3. **JavaScript Errors:**
+4. **JavaScript Errors:**
    - Check your browser's console for error messages
    - Verify that your entities exist
    - Test your JavaScript code separately
